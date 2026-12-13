@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Hempanel</title>
+<style>
+:root{
+  --bg:#f3f5f8;--card:#ffffff;--ink:#0d1420;--mute:#5b6676;--line:#e2e7ee;
+  --accent:#0a84ff;--cheap:#21a366;--mid:#e0a100;--dear:#e5484d;--temp:#7c5cff;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0b0f16;--card:#151b25;--ink:#eef2f7;--mute:#8c97a8;--line:#232c3a;
+  --accent:#409cff;--shadow:none}
+}
+:root[data-mode=dark]{--bg:#0b0f16;--card:#151b25;--ink:#eef2f7;--mute:#8c97a8;--line:#232c3a;--accent:#409cff;--shadow:none}
+:root[data-mode=light]{--bg:#f3f5f8;--card:#ffffff;--ink:#0d1420;--mute:#5b6676;--line:#e2e7ee;--accent:#0a84ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1400px;margin:0 auto;padding:clamp(12px,2.5vw,28px);display:grid;gap:clamp(12px,2vw,20px);min-height:100%;grid-template-rows:auto auto 1fr}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:clamp(22px,3vw,34px);margin:0;font-weight:700;letter-spacing:-.01em}
+#clock{font-size:clamp(22px,3vw,34px);font-variant-numeric:tabular-nums;color:var(--mute);font-weight:600}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,20px)}
+@media (max-width:700px){.row{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:22px;padding:clamp(16px,2.2vw,26px);box-shadow:var(--shadow);border:1px solid var(--line)}
+.lbl{font-size:14px;color:var(--mute);font-weight:600;margin:0 0 6px}
+.big{font-size:clamp(40px,6vw,72px);font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big small{font-size:.38em;font-weight:600;color:var(--mute);margin-left:4px;letter-spacing:0}
+.sub{margin-top:10px;color:var(--mute);font-size:15px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;color:#fff}
+#garage{all:unset;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;width:100%;height:100%;min-height:150px;border-radius:22px;background:var(--accent);color:#fff;font-weight:700;font-size:clamp(20px,2.6vw,28px);box-shadow:var(--shadow);transition:transform .08s,filter .2s;text-align:center}
+#garage:active{transform:scale(.97)}
+#garage:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#garage svg{width:56px;height:56px}
+#garage.busy{filter:saturate(.3) brightness(.9)}
+#garage .hint{font-size:14px;font-weight:600;opacity:.85}
+.chart{display:flex;flex-direction:column}
+.chart h2{font-size:18px;margin:0}
+.legend{display:flex;gap:16px;color:var(--mute);font-size:14px;margin:6px 0 10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#svg{width:100%;flex:1;min-height:240px;display:block}
+#svg text{fill:var(--mute);font-size:12px}
+.err{color:var(--dear);font-size:14px;margin-top:8px}
+#setup{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+#setup .card{max-width:460px;width:100%}
+#setup h2{margin:0 0 8px}
+#setup p{color:var(--mute);margin:0 0 16px;font-size:15px}
+#setup label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+#setup input{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#setup button{margin-top:18px;width:100%;font-size:16px;font-weight:700;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer}
+#gear{all:unset;cursor:pointer;color:var(--mute);font-size:14px;padding:6px 10px;border-radius:8px}
+#gear:focus-visible{outline:2px solid var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="greet">Hem</h1>
+    <div style="display:flex;align-items:baseline;gap:10px"><span id="clock">--:--</span><button id="gear" aria-label="Inställningar">⚙︎</button></div>
+  </header>
+
+  <section class="row">
+    <div class="card">
+      <p class="lbl">Väder ute</p>
+      <div class="big" id="temp">–<small>°C</small></div>
+      <div class="sub" id="wx">Hämtar…</div>
+    </div>
+    <div class="card">
+      <p class="lbl">Elpris nu</p>
+      <div class="big" id="price">–<small>kr/kWh</small></div>
+      <div class="sub" id="pinfo">Hämtar…</div>
+    </div>
+    <button id="garage" type="button" aria-label="Garageport, tryck för att öppna eller stänga">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M6 21v-9h12v9"/><path d="M6 15h12M6 18h12"/></svg>
+      <span id="glbl">Garageport</span>
+      <span class="hint" id="ghint">Tryck för att öppna / stänga</span>
+    </button>
+  </section>
+
+  <section class="card chart">
+    <h2 id="ctitle">Elpris och temperatur idag</h2>
+    <div class="legend"><span><i style="background:var(--cheap)"></i>Billigt</span><span><i style="background:var(--mid)"></i>Normalt</span><span><i style="background:var(--dear)"></i>Dyrt</span><span><i style="background:var(--temp);height:3px;border-radius:2px"></i>Temperatur ute</span></div>
+    <svg id="svg" role="img" aria-label="Diagram över elpris per timme och temperatur"></svg>
+    <div class="err" id="err"></div>
+  </section>
+</main>
+
+<div id="setup">
+  <form class="card" id="sform">
+    <h2>Koppla till Homey</h2>
+    <p>Nyckeln sparas bara i den här webbläsaren. Den skickas aldrig någon annanstans än till din Homey.</p>
+    <label for="hid">Homey-ID</label>
+    <input id="hid" autocomplete="off" spellcheck="false" value="6a0c1207d30b4455b069f9b0">
+    <label for="key">API-nyckel</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Klistra in din API-nyckel">
+    <button type="submit">Spara</button>
+  </form>
+</div>
+
+<script>
+{
+const CFG = {
+  garage: '4cc95789-aabe-4f75-b68b-fe5ba4c4f015',
+  outdoor: 'cbf83860-ab7f-4a4d-b216-e55ae8f48e23',
+  area: 'SE3', surcharge: 0.13, vat: 1.25,
+  host: id => 'https://' + id + '.connect.athom-prod-euwest1-001.homeypro.net'
+};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
+  set(k,v){ try { localStorage.setItem(k,v) } catch(e){} }
+};
+let HID = store.get('hp_id') || '', KEY = store.get('hp_key') || '';
+const kr = v => v.toFixed(2).replace('.', ',');
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return d.getFullYear() + '/' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); };
+
+function showSetup(msg){
+  $('setup').style.display = 'flex';
+  if (msg) $('err').textContent = msg;
+}
+$('gear').onclick = () => showSetup();
+$('sform').addEventListener('submit', e => {
+  e.preventDefault();
+  HID = $('hid').value.trim(); KEY = $('key').value.trim();
+  if (!HID || !KEY) return;
+  store.set('hp_id', HID); store.set('hp_key', KEY);
+  $('setup').style.display = 'none'; $('key').value = '';
+  loadHomey();
+});
+
+async function api(path, opts = {}){
+  const r = await fetch(CFG.host(HID) + path, {
+    ...opts,
+    headers: { 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json', ...(opts.headers||{}) }
+  });
+  if (r.status === 401 || r.status === 403) throw new Error('auth:' + r.status);
+  if (!r.ok) throw new Error('Homey svarade ' + r.status);
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+
+// ---- Klocka + dag/natt ----
+function tick(){
+  const d = new Date();
+  $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const h = d.getHours();
+  $('greet').textContent = h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 18 ? 'Hej' : 'God kväll';
+}
+tick(); setInterval(tick, 10000);
+
+// ---- Elpris (Nord Pool via elprisetjustnu.se, samma formel som Homey) ----
+let prices = [], temps = [];
+async function loadPrices(){
+  try {
+    const r = await fetch('https://www.elprisetjustnu.se/api/v1/prices/' + today() + '_' + CFG.area + '.json');
+    const raw = await r.json();
+    // slå ihop till timmar (API:t kan ge kvartspriser)
+    const byH = {};
+    for (const p of raw) {
+      const h = new Date(p.time_start).getHours();
+      (byH[h] = byH[h] || []).push((CFG.surcharge + p.SEK_per_kWh) * CFG.vat);
+    }
+    prices = Object.keys(byH).map(h => ({ h: +h, v: byH[h].reduce((a,b)=>a+b,0) / byH[h].length })).sort((a,b)=>a.h-b.h);
+    // nuvarande pris = aktuell period
+    const now = Date.now();
+    const cur = raw.find(p => new Date(p.time_start) <= now && new Date(p.time_end) > now);
+    const curV = cur ? (CFG.surcharge + cur.SEK_per_kWh) * CFG.vat : null;
+    const vals = prices.map(p => p.v), avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+    if (curV != null) {
+      $('price').innerHTML = kr(curV) + '<small>kr/kWh</small>';
+      const lvl = curV < avg * 0.9 ? ['Billigt', 'var(--cheap)'] : curV > avg * 1.1 ? ['Dyrt', 'var(--dear)'] : ['Normalt', 'var(--mid)'];
+      const lo = prices.reduce((a,b)=> b.v < a.v ? b : a);
+      $('pinfo').innerHTML = '<span class="pill" style="background:' + lvl[1] + '">' + lvl[0] + '</span> &nbsp;Dagens snitt ' + kr(avg) + ' · billigast kl ' + pad(lo.h);
+    }
+  } catch (e) { $('pinfo').textContent = 'Kunde inte hämta elpris'; }
+  draw();
+}
+
+// ---- Homey: temperatur, väder, garage ----
+async function loadHomey(){
+  if (!HID || !KEY) { showSetup(); return; }
+  $('err').textContent = '';
+  try {
+    const dev = await api('/api/manager/devices/device/' + CFG.outdoor);
+    const t = dev && dev.capabilitiesObj && dev.capabilitiesObj.measure_temperature;
+    if (t && t.value != null) $('temp').innerHTML = Math.round(t.value) + '<small>°C</small>';
+  } catch (e) {
+    if (String(e.message).startsWith('auth')) {
+      $('err').textContent = 'Homey godkände inte nyckeln (' + e.message.slice(5) + '). Kontrollera att API-nyckeln har behörigheten att visa enheter. Tryck på ⚙︎ för att byta nyckel.';
+      $('wx').textContent = 'Ingen kontakt med Homey';
+      draw(); return;
+    }
+    $('err').textContent = e.message;
+  }
+  try {
+    const w = await api('/api/manager/weather/weather');
+    if (w) $('wx').textContent = [w.state, w.temperature != null ? 'prognos ' + Math.round(w.temperature) + '°' : ''].filter(Boolean).join(' · ') || 'Utetemperatur från Homey';
+  } catch (e) { $('wx').textContent = 'Utetemperatur från Homey'; }
+  try {
+    const r = await api('/api/manager/insights/log/homey:device:' + CFG.outdoor + '/measure_temperature/entry?resolution=today');
+    const vals = (r && (r.values || r)) || [];
+    const byH = {};
+    for (const x of vals) { if (x.v == null) continue; const h = new Date(x.t).getHours(); (byH[h] = byH[h] || []).push(x.v); }
+    temps = Object.keys(byH).map(h => ({ h: +h, v: byH[h].reduce((a,b)=>a+b,0) / byH[h].length })).sort((a,b)=>a.h-b.h);
+  } catch (e) { temps = []; }
+  draw();
+}
+
+$('garage').addEventListener('click', async () => {
+  const b = $('garage');
+  if (b.classList.contains('busy')) return;
+  if (!HID || !KEY) { showSetup(); return; }
+  b.classList.add('busy'); $('ghint').textContent = 'Skickar…';
+  try {
+    await api('/api/manager/devices/device/' + CFG.garage + '/capability/onoff', { method: 'PUT', body: JSON.stringify({ value: true }) });
+    $('ghint').textContent = 'Skickat ✓';
+  } catch (e) { $('ghint').textContent = String(e.message).startsWith('auth') ? 'Nyckeln saknar behörighet att styra' : 'Misslyckades – försök igen'; }
+  setTimeout(() => { b.classList.remove('busy'); $('ghint').textContent = 'Tryck för att öppna / stänga'; }, 3000);
+});
+
+// ---- Diagram ----
+function draw(){
+  const svg = $('svg');
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 260;
+  const L = 44, R = 40, T = 14, B = 26, w = W - L - R, h = H - T - B;
+  if (!prices.length) { svg.innerHTML = ''; return; }
+  const pmax = Math.max(...prices.map(p => p.v)) * 1.1;
+  const vals = prices.map(p => p.v), avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+  const bw = w / 24, nowH = new Date().getHours();
+  let s = '';
+  // rutnät och prisaxel
+  for (let i = 0; i <= 4; i++) {
+    const y = T + h - h * i / 4, v = pmax * i / 4;
+    s += '<line x1="' + L + '" x2="' + (L + w) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)"/>';
+    s += '<text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + kr(v) + '</text>';
+  }
+  // staplar
+  for (const p of prices) {
+    const x = L + p.h * bw + bw * 0.12, bh = h * p.v / pmax, y = T + h - bh;
+    const c = p.v < avg * 0.9 ? 'var(--cheap)' : p.v > avg * 1.1 ? 'var(--dear)' : 'var(--mid)';
+    const op = p.h < nowH ? 0.35 : 1;
+    s += '<rect x="' + x + '" y="' + y + '" width="' + (bw * 0.76) + '" height="' + bh + '" rx="3" fill="' + c + '" opacity="' + op + '"' + (p.h === nowH ? ' stroke="var(--ink)" stroke-width="2"' : '') + '/>';
+  }
+  // timetiketter
+  for (let hh = 0; hh < 24; hh += (W < 500 ? 6 : 3)) s += '<text x="' + (L + hh * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + pad(hh) + '</text>';
+  // temperaturkurva (höger axel)
+  if (temps.length > 1) {
+    const tv = temps.map(t => t.v), tmin = Math.floor(Math.min(...tv) - 1), tmax = Math.ceil(Math.max(...tv) + 1);
+    const ty = v => T + h - h * (v - tmin) / (tmax - tmin);
+    const pts = temps.map(t => (L + t.h * bw + bw / 2) + ',' + ty(t.v)).join(' ');
+    s += '<polyline points="' + pts + '" fill="none" stroke="var(--temp)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
+    const last = temps[temps.length - 1];
+    s += '<circle cx="' + (L + last.h * bw + bw / 2) + '" cy="' + ty(last.v) + '" r="4.5" fill="var(--temp)"/>';
+    s += '<text x="' + (L + w + 6) + '" y="' + (ty(tmax) + 4) + '">' + tmax + '°</text>';
+    s += '<text x="' + (L + w + 6) + '" y="' + (ty(tmin) + 4) + '">' + tmin + '°</text>';
+  }
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = s;
+}
+const ro = new ResizeObserver(draw); ro.observe($('svg'));
+
+loadPrices(); loadHomey();
+setInterval(loadPrices, 10 * 60000);
+setInterval(loadHomey, 2 * 60000);
+}
+</script>
+</body>
+</html>
